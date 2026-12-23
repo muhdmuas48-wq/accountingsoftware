@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AkaunPWA — Company Accounting System</title>
+  <meta name="theme-color" content="#0f172a" />
+  <!-- PWA Manifest via Data URI (dynamically updated if needed) -->
+  <link id="pwa-manifest" rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22AkaunPWA%20-%20Accounting%20System%22%2C%22short_name%22%3A%22AkaunPWA%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Additional styles for print-friendly statements and clean scrolling */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      .print-break { page-break-inside: avoid; }
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300">
+  <div id="app" class="min-h-full flex flex-col">
+    <!-- Top Header / Navigation -->
+    <header class="no-print sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+          <!-- Brand -->
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 flex items-center justify-center font-bold text-lg shadow-sm">
+              AP
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="text-lg font-bold tracking-tight">AkaunPWA</h1>
+                <span id="pwa-status" class="inline-flex items-center gap-1.5 text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  PWA Active
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Automated Double-Entry Accounting • Currency: MYR</p>
+            </div>
+          </div>
+
+          <!-- Header Actions -->
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-install-pwa" type="button" class="hidden px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition">
+              Install App
+            </button>
+            <button id="btn-seed-toggle" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Reload sample data">
+              Load Sample
+            </button>
+            <button id="btn-export-json" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              Backup JSON
+            </button>
+            <label class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+              Import JSON
+              <input id="input-import-json" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="btn-print" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 transition">
+              Print / PDF
+            </button>
+            <button id="btn-theme" type="button" class="p-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Toggle Theme">
+              <span id="theme-icon">🌙</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <nav class="flex gap-1 overflow-x-auto pb-2 -mb-px" aria-label="Module Navigation">
+          <button data-tab="journals" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Journals (Input)</button>
+          <button data-tab="coa" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Chart of Accounts</button>
+          <button data-tab="ledger" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Ledger & Trial Balance</button>
+          <button data-tab="income" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Income Statement</button>
+          <button data-tab="balance" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Financial Position</button>
+          <button data-tab="cashflow" class="tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition">Cash Flow</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Toast / Message Box -->
+    <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <!-- KPI Summary Strip -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Revenue</p>
+          <p id="kpi-revenue" class="mt-1 text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">0.00</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Net Profit / Loss</p>
+          <p id="kpi-net-income" class="mt-1 text-xl font-bold tabular-nums">0.00</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Assets</p>
+          <p id="kpi-assets" class="mt-1 text-xl font-bold tabular-nums">0.00</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Cash & Bank</p>
+          <p id="kpi-cash" class="mt-1 text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400">0.00</p>
+        </div>
+      </section>
+
+      <!-- TAB 1: JOURNAL ENTRIES -->
+      <section id="tab-journals" class="tab-panel space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-lg font-bold">Add / Edit Journal Entry</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Enter double-entry lines. Total Debit must equal Total Credit.</p>
+            </div>
+            <button id="btn-reset-form" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+              Clear Form
+            </button>
+          </div>
+
+          <form id="journal-form" class="space-y-4">
+            <input type="hidden" id="journal-id" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="journal-date">Date</label>
+                <input id="journal-date" type="date" required class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="journal-ref">Reference No.</label>
+                <input id="journal-ref" type="text" required placeholder="JV-001" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1" for="journal-desc">Description</label>
+                <input id="journal-desc" type="text" required placeholder="e.g. Cash sales to customer" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <!-- Journal Lines -->
+            <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+              <table class="w-full text-sm">
+                <thead class="bg-slate-100 dark:bg-slate-800/70 text-left text-xs uppercase text-slate-600 dark:text-slate-300">
+                  <tr>
+                    <th class="py-2.5 px-3 min-w-[220px]">Account</th>
+                    <th class="py-2.5 px-3 min-w-[160px]">Line Memo</th>
+                    <th class="py-2.5 px-3 w-36 text-right">Debit (MYR)</th>
+                    <th class="py-2.5 px-3 w-36 text-right">Credit (MYR)</th>
+                    <th class="py-2.5 px-3 w-14 text-center">Remove</th>
+                  </tr>
+                </thead>
+                <tbody id="journal-lines-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-4 pt-1">
+              <button id="btn-add-line" type="button" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-dashed border-slate-400 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                + Add Account Line
+              </button>
+
+              <div class="flex flex-wrap items-center gap-4 text-sm tabular-nums">
+                <div>Debit: <strong id="form-total-debit" class="font-mono">0.00</strong></div>
+                <div>Credit: <strong id="form-total-credit" class="font-mono">0.00</strong></div>
+                <span id="form-balance-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                  Unbalanced
+                </span>
+                <button id="btn-save-journal" type="submit" class="px-5 py-2 text-sm font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition disabled:opacity-50">
+                  Save Journal
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Journals List -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-bold text-base">Journal Entries (<span id="journal-count">0</span>)</h3>
+            <div class="flex items-center gap-2">
+              <input id="journal-search" type="search" placeholder="Search ref / description..." class="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-sm" />
+              <button id="btn-clear-journals" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-900">
+                Clear All
+              </button>
+            </div>
+          </div>
+          <div id="journals-list" class="divide-y divide-slate-200 dark:divide-slate-800"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CHART OF ACCOUNTS -->
+      <section id="tab-coa" class="tab-panel hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-bold">Chart of Accounts</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Account classification and Cash Flow mapping (Operating, Investing, Financing, Non-Cash).</p>
+            </div>
+            <button id="btn-toggle-add-coa" type="button" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 dark:bg-emerald-600 text-white hover:opacity-90">
+              + Add Account
+            </button>
+          </div>
+
+          <form id="coa-form" class="hidden mb-5 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <input id="coa-code" type="text" required placeholder="Code (e.g. 5900)" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm" />
+            <input id="coa-name" type="text" required placeholder="Account Name" class="sm:col-span-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm" />
+            <select id="coa-type" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+              <option value="ASSET">Asset</option>
+              <option value="LIABILITY">Liability</option>
+              <option value="EQUITY">Equity</option>
+              <option value="REVENUE">Revenue</option>
+              <option value="EXPENSE">Expense</option>
+            </select>
+            <select id="coa-cf" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+              <option value="OPERATING">Operating</option>
+              <option value="INVESTING">Investing</option>
+              <option value="FINANCING">Financing</option>
+              <option value="NON_CASH">Non-Cash</option>
+            </select>
+            <div class="sm:col-span-5 flex justify-end gap-2">
+              <button type="submit" class="px-4 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white">Save Account</button>
+            </div>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-100 dark:bg-slate-800/70 text-left text-xs uppercase text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="py-2.5 px-3">Code</th>
+                  <th class="py-2.5 px-3">Account Name</th>
+                  <th class="py-2.5 px-3">Category</th>
+                  <th class="py-2.5 px-3">Cash Flow</th>
+                  <th class="py-2.5 px-3 text-right">Current Balance (MYR)</th>
+                </tr>
+              </thead>
+              <tbody id="coa-tbody" class="divide-y divide-slate-200 dark:divide-slate-800 tabular-nums"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: GENERAL LEDGER & TRIAL BALANCE -->
+      <section id="tab-ledger" class="tab-panel hidden space-y-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm print-card">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-bold">Trial Balance</h2>
+              <p id="tb-status" class="text-xs text-slate-500 dark:text-slate-400">Generated automatically from journal entries.</p>
+            </div>
+            <button data-csv="trial-balance" class="btn-export-csv no-print px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+              Export CSV
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-slate-100 dark:bg-slate-800/70 text-left text-xs uppercase text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="py-2.5 px-3">Code</th>
+                  <th class="py-2.5 px-3">Account</th>
+                  <th class="py-2.5 px-3 text-right">Debit (MYR)</th>
+                  <th class="py-2.5 px-3 text-right">Credit (MYR)</th>
+                </tr>
+              </thead>
+              <tbody id="tb-tbody" class="divide-y divide-slate-200 dark:divide-slate-800 tabular-nums"></tbody>
+              <tfoot id="tb-tfoot" class="bg-slate-50 dark:bg-slate-800/40 font-bold tabular-nums"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm print-card">
+          <h3 class="text-base font-bold mb-3">General Ledger</h3>
+          <div id="ledger-container" class="space-y-4"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: INCOME STATEMENT -->
+      <section id="tab-income" class="tab-panel hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm print-card max-w-4xl mx-auto">
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Financial Statement</p>
+              <h2 class="text-2xl font-bold mt-0.5">Income Statement</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">In Malaysian Ringgit (MYR)</p>
+            </div>
+            <button data-csv="income-statement" class="btn-export-csv no-print px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+              Export CSV
+            </button>
+          </div>
+          <div id="income-statement-body" class="space-y-6 text-sm tabular-nums"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: BALANCE SHEET -->
+      <section id="tab-balance" class="tab-panel hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm print-card max-w-4xl mx-auto">
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Financial Statement</p>
+              <h2 class="text-2xl font-bold mt-0.5">Statement of Financial Position</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Balance Sheet • In Malaysian Ringgit (MYR)</p>
+            </div>
+            <button data-csv="balance-sheet" class="btn-export-csv no-print px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+              Export CSV
+            </button>
+          </div>
+          <div id="balance-sheet-body" class="space-y-6 text-sm tabular-nums"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: CASH FLOW STATEMENT -->
+      <section id="tab-cashflow" class="tab-panel hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 border border-slate-200 dark:border-slate-800 shadow-sm print-card max-w-4xl mx-auto">
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4 mb-6">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Financial Statement</p>
+              <h2 class="text-2xl font-bold mt-0.5">Cash Flow Statement</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Cash & Bank Movements • In Malaysian Ringgit (MYR)</p>
+            </div>
+            <button data-csv="cash-flow" class="btn-export-csv no-print px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+              Export CSV
+            </button>
+          </div>
+          <div id="cash-flow-body" class="space-y-6 text-sm tabular-nums"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * AkaunPWA - Automated Double-Entry Accounting Engine
+     * Supports: IndexedDB (with localStorage fallback), PWA Service Worker fallback,
+     * Chart of Accounts, General Ledger, Trial Balance, Income Statement,
+     * Statement of Financial Position, and Cash Flow Statement.
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'akaunpwa_state_v1';
+      const DB_NAME = 'AkaunPWA_DB';
+      const DB_STORE = 'state';
+
+      // Default Chart of Accounts (MYR)
+      const DEFAULT_ACCOUNTS = [
+        { code: '1000', name: 'Cash on Hand', type: 'ASSET', cf: 'OPERATING', isCash: true },
+        { code: '1010', name: 'Bank Account (Current)', type: 'ASSET', cf: 'OPERATING', isCash: true },
+        { code: '1100', name: 'Accounts Receivable (Debtors)', type: 'ASSET', cf: 'OPERATING', isCash: false },
+        { code: '1200', name: 'Inventory / Stock', type: 'ASSET', cf: 'OPERATING', isCash: false },
+        { code: '1500', name: 'Equipment & Computers', type: 'ASSET', cf: 'INVESTING', isCash: false },
+        { code: '2000', name: 'Accounts Payable (Creditors)', type: 'LIABILITY', cf: 'OPERATING', isCash: false },
+        { code: '2100', name: 'Long-Term Bank Loan', type: 'LIABILITY', cf: 'FINANCING', isCash: false },
+        { code: '3000', name: 'Share / Owner Capital', type: 'EQUITY', cf: 'FINANCING', isCash: false },
+        { code: '3900', name: 'Drawings / Dividends', type: 'EQUITY', cf: 'FINANCING', isCash: false },
+        { code: '4000', name: 'Sales / Service Revenue', type: 'REVENUE', cf: 'OPERATING', isCash: false },
+        { code: '5000', name: 'Cost of Goods Sold (COGS)', type: 'EXPENSE', cf: 'OPERATING', isCash: false },
+        { code: '5100', name: 'Salaries & Staff Benefits', type: 'EXPENSE', cf: 'OPERATING', isCash: false },
+        { code: '5200', name: 'Office Rent', type: 'EXPENSE', cf: 'OPERATING', isCash: false },
+        { code: '5300', name: 'Utilities & Internet', type: 'EXPENSE', cf: 'OPERATING', isCash: false },
+        { code: '5400', name: 'Marketing & Advertising', type: 'EXPENSE', cf: 'OPERATING', isCash: false }
+      ];
+
+      // Default Sample Journal Entries
+      const SEED_JOURNALS = [
+        {
+          id: 'jv-seed-1',
+          date: '2026-12-01',
+          ref: 'JV-001',
+          description: 'Initial owner capital injected into bank account',
+          lines: [
+            { accountCode: '1010', memo: 'Capital deposit', debit: 50000.00, credit: 0 },
+            { accountCode: '3000', memo: 'Initial share capital', debit: 0, credit: 50000.00 }
+          ]
+        },
+        {
+          id: 'jv-seed-2',
+          date: '2026-12-03',
+          ref: 'JV-002',
+          description: 'Purchase of computers & office equipment',
+          lines: [
+            { accountCode: '1500', memo: '2x Work laptops', debit: 6500.00, credit: 0 },
+            { accountCode: '1010', memo: 'Bank transfer payment', debit: 0, credit: 6500.00 }
+          ]
+        },
+        {
+          id: 'jv-seed-3',
+          date: '2026-12-05',
+          ref: 'JV-003',
+          description: 'Purchase of inventory on credit',
+          lines: [
+            { accountCode: '1200', memo: 'Trading stock', debit: 8000.00, credit: 0 },
+            { accountCode: '2000', memo: 'Supplier ABC', debit: 0, credit: 8000.00 }
+          ]
+        },
+        {
+          id: 'jv-seed-4',
+          date: '2026-12-10',
+          ref: 'JV-004',
+          description: 'Service sales received in bank & cost of sales',
+          lines: [
+            { accountCode: '1010', memo: 'Sales receipt', debit: 14500.00, credit: 0 },
+            { accountCode: '4000', memo: 'December sales revenue', debit: 0, credit: 14500.00 },
+            { accountCode: '5000', memo: 'Cost of stock sold', debit: 4200.00, credit: 0 },
+            { accountCode: '1200', memo: 'Inventory reduction', debit: 0, credit: 4200.00 }
+          ]
+        },
+        {
+          id: 'jv-seed-5',
+          date: '2026-12-15',
+          ref: 'JV-005',
+          description: 'Payment of office rent and utilities',
+          lines: [
+            { accountCode: '5200', memo: 'December rent', debit: 2200.00, credit: 0 },
+            { accountCode: '5300', memo: 'Electricity & fiber bills', debit: 450.00, credit: 0 },
+            { accountCode: '1010', memo: 'Bank payment', debit: 0, credit: 2650.00 }
+          ]
+        },
+        {
+          id: 'jv-seed-6',
+          date: '2026-12-20',
+          ref: 'JV-006',
+          description: 'Monthly staff salaries payment',
+          lines: [
+            { accountCode: '5100', memo: 'December salaries', debit: 5500.00, credit: 0 },
+            { accountCode: '1010', memo: 'Payroll credited', debit: 0, credit: 5500.00 }
+          ]
+        }
+      ];
+
+      let state = {
+        activeTab: 'journals',
+        theme: 'light',
+        accounts: structuredClone(DEFAULT_ACCOUNTS),
+        journals: structuredClone(SEED_JOURNALS),
+        searchQuery: ''
+      };
+
+      // 2-decimal dot formatting (e.g. 1234.56)
+      function fmt(num) {
+        const val = Number.isFinite(num) ? num : 0;
+        return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function round2(num) {
+        return Math.round((Number(num) || 0) * 100) / 100;
+      }
+
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const palette = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-slate-900 dark:bg-emerald-600 text-white';
+        el.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${palette} transition-all`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 250);
+        }, 3200);
+      }
+
+      // --- Persistence (IndexedDB + localStorage fallback) ---
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+        try {
+          const db = await openDB();
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).put(JSON.parse(JSON.stringify(state)), 'current');
+        } catch (_) {}
+      }
+
+      async function loadState() {
+        try {
+          const db = await openDB();
+          const idbState = await new Promise((resolve) => {
+            const tx = db.transaction(DB_STORE, 'readonly');
+            const req = tx.objectStore(DB_STORE).get('current');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          });
+          if (idbState && Array.isArray(idbState.accounts) && Array.isArray(idbState.journals)) {
+            state = { ...state, ...idbState };
+            return;
+          }
+        } catch (_) {}
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.accounts) && Array.isArray(parsed.journals)) {
+              state = { ...state, ...parsed };
+            }
+          }
+        } catch (_) {}
+      }
+
+      // --- PWA Support (Graceful fallback) ---
+      let deferredInstallPrompt = null;
+      function initPWA() {
+        const statusEl = document.getElementById('pwa-status');
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          document.getElementById('btn-install-pwa').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-install-pwa').addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          document.getElementById('btn-install-pwa').classList.add('hidden');
+        });
+
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = `
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                caches.match(e.request).then((res) => res || fetch(e.request).catch(() => caches.match('./')))
+              );
+            });
+          `;
+          const blob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(blob);
+          navigator.serviceWorker.register(swUrl).catch(() => {
+            statusEl.textContent = 'Sandbox Mode';
+          });
+        }
+      }
+
+      // --- Accounting Engine ---
+      function computeAccounting() {
+        const accountMap = new Map();
+        for (const acc of state.accounts) {
+          accountMap.set(acc.code, {
+            ...acc,
+            debitTotal: 0,
+            creditTotal: 0,
+            balance: 0,
+            entries: []
+          });
+        }
+
+        // Urut jurnal mengikut tarikh
+        const sortedJournals = [...state.journals].sort((a, b) => a.date.localeCompare(b.date));
+
+        // Aliran tunai mengikut kategori (berdasarkan pergerakan akaun Tunai/Bank)
+        const cashFlow = {
+          operating: [],
+          investing: [],
+          financing: [],
+          operatingTotal: 0,
+          investingTotal: 0,
+          financingTotal: 0,
+          netChange: 0
+        };
+
+        for (const jv of sortedJournals) {
+          const lines = jv.lines || [];
+          const cashLines = lines.filter((l) => accountMap.get(l.accountCode)?.isCash);
+          const nonCashLines = lines.filter((l) => !accountMap.get(l.accountCode)?.isCash);
+
+          for (const l of lines) {
+            const acc = accountMap.get(l.accountCode);
+            if (!acc) continue;
+            const d = round2(l.debit);
+            const c = round2(l.credit);
+            acc.debitTotal = round2(acc.debitTotal + d);
+            acc.creditTotal = round2(acc.creditTotal + c);
+            acc.entries.push({
+              date: jv.date,
+              ref: jv.ref,
+              description: jv.description,
+              memo: l.memo || '',
+              debit: d,
+              credit: c
+            });
+          }
+
+          // Kira aliran tunai untuk jurnal yang melibatkan Tunai/Bank
+          for (const cl of cashLines) {
+            const cashDelta = round2((cl.debit || 0) - (cl.credit || 0));
+            if (cashDelta === 0) continue;
+
+            // Tentukan kategori aliran tunai daripada baris pasangan bukan tunai (atau akaun tunai itu sendiri)
+            let cfType = accountMap.get(cl.accountCode)?.cf || 'OPERATING';
+            if (nonCashLines.length > 0) {
+              const primaryCounter = accountMap.get(nonCashLines[0].accountCode);
+              if (primaryCounter && primaryCounter.cf !== 'NON_CASH') {
+                cfType = primaryCounter.cf;
+              }
+            }
+
+            const item = {
+              date: jv.date,
+              ref: jv.ref,
+              label: `${jv.description}${cl.memo ? ` — ${cl.memo}` : ''}`,
+              amount: cashDelta
+            };
+
+            if (cfType === 'INVESTING') {
+              cashFlow.investing.push(item);
+              cashFlow.investingTotal = round2(cashFlow.investingTotal + cashDelta);
+            } else if (cfType === 'FINANCING') {
+              cashFlow.financing.push(item);
+              cashFlow.financingTotal = round2(cashFlow.financingTotal + cashDelta);
+            } else {
+              cashFlow.operating.push(item);
+              cashFlow.operatingTotal = round2(cashFlow.operatingTotal + cashDelta);
+            }
+          }
+        }
+
+        let totalDebitTB = 0;
+        let totalCreditTB = 0;
+        let totalRevenue = 0;
+        let totalExpense = 0;
+        let totalAssets = 0;
+        let totalLiabilities = 0;
+        let totalEquity = 0;
+        let totalCash = 0;
+
+        for (const acc of accountMap.values()) {
+          const isDebitNormal = acc.type === 'ASSET' || acc.type === 'EXPENSE';
+          acc.balance = isDebitNormal
+            ? round2(acc.debitTotal - acc.creditTotal)
+            : round2(acc.creditTotal - acc.debitTotal);
+
+          totalDebitTB = round2(totalDebitTB + acc.debitTotal);
+          totalCreditTB = round2(totalCreditTB + acc.creditTotal);
+
+          if (acc.type === 'REVENUE') totalRevenue = round2(totalRevenue + acc.balance);
+          if (acc.type === 'EXPENSE') totalExpense = round2(totalExpense + acc.balance);
+          if (acc.type === 'ASSET') totalAssets = round2(totalAssets + acc.balance);
+          if (acc.type === 'LIABILITY') totalLiabilities = round2(totalLiabilities + acc.balance);
+          if (acc.type === 'EQUITY') totalEquity = round2(totalEquity + acc.balance);
+          if (acc.isCash) totalCash = round2(totalCash + acc.balance);
+        }
+
+        const netIncome = round2(totalRevenue - totalExpense);
+        const totalEquityWithNetIncome = round2(totalEquity + netIncome);
+        const totalLiabilitiesAndEquity = round2(totalLiabilities + totalEquityWithNetIncome);
+        const isBalanced = Math.abs(totalAssets - totalLiabilitiesAndEquity) < 0.01;
+
+        cashFlow.netChange = round2(cashFlow.operatingTotal + cashFlow.investingTotal + cashFlow.financingTotal);
+        cashFlow.openingCash = round2(totalCash - cashFlow.netChange);
+        cashFlow.closingCash = totalCash;
+
+        return {
+          accounts: Array.from(accountMap.values()).sort((a, b) => a.code.localeCompare(b.code)),
+          totalDebitTB,
+          totalCreditTB,
+          totalRevenue,
+          totalExpense,
+          netIncome,
+          totalAssets,
+          totalLiabilities,
+          totalEquity,
+          totalEquityWithNetIncome,
+          totalLiabilitiesAndEquity,
+          isBalanced,
+          totalCash,
+          cashFlow
+        };
+      }
+
+      // --- Rendering ---
+      function applyTheme() {
+        const isDark = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.getElementById('theme-icon').textContent = isDark ? '☀️' : '🌙';
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = active
+            ? 'tab-btn px-3.5 py-2 text-sm font-semibold rounded-lg whitespace-nowrap transition bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950'
+            : 'tab-btn px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800';
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.id !== `tab-${state.activeTab}`);
+        });
+      }
+
+      function accountOptionsHTML(selectedCode = '') {
+        return state.accounts
+          .slice()
+          .sort((a, b) => a.code.localeCompare(b.code))
+          .map((a) => `<option value="${a.code}" ${a.code === selectedCode ? 'selected' : ''}>${a.code} — ${a.name}</option>`)
+          .join('');
+      }
+
+      function addJournalLineRow(line = { accountCode: '1010', memo: '', debit: '', credit: '' }) {
+        const tbody = document.getElementById('journal-lines-body');
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="p-2">
+            <select class="line-account w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm">
+              ${accountOptionsHTML(line.accountCode || state.accounts[0]?.code)}
+            </select>
+          </td>
+          <td class="p-2">
+            <input type="text" class="line-memo w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm" placeholder="Memo" value="${line.memo || ''}" />
+          </td>
+          <td class="p-2">
+            <input type="number" step="0.01" min="0" class="line-debit w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-right font-mono" placeholder="0.00" value="${line.debit ? Number(line.debit).toFixed(2) : ''}" />
+          </td>
+          <td class="p-2">
+            <input type="number" step="0.01" min="0" class="line-credit w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-sm text-right font-mono" placeholder="0.00" value="${line.credit ? Number(line.credit).toFixed(2) : ''}" />
+          </td>
+          <td class="p-2 text-center">
+            <button type="button" class="btn-remove-line text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg px-2 py-1 text-xs font-bold">✕</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+        updateJournalFormTotals();
+      }
+
+      function updateJournalFormTotals() {
+        let debit = 0;
+        let credit = 0;
+        document.querySelectorAll('#journal-lines-body tr').forEach((tr) => {
+          debit = round2(debit + (parseFloat(tr.querySelector('.line-debit').value) || 0));
+          credit = round2(credit + (parseFloat(tr.querySelector('.line-credit').value) || 0));
+        });
+        document.getElementById('form-total-debit').textContent = fmt(debit);
+        document.getElementById('form-total-credit').textContent = fmt(credit);
+
+        const balanced = debit > 0 && Math.abs(debit - credit) < 0.005;
+        const badge = document.getElementById('form-balance-badge');
+        badge.textContent = balanced ? 'Balanced ✓' : 'Unbalanced';
+        badge.className = balanced
+          ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+          : 'px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
+        document.getElementById('btn-save-journal').disabled = !balanced;
+      }
+
+      function resetJournalForm() {
+        document.getElementById('journal-id').value = '';
+        document.getElementById('journal-date').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('journal-ref').value = `JV-${String(state.journals.length + 1).padStart(3, '0')}`;
+        document.getElementById('journal-desc').value = '';
+        const tbody = document.getElementById('journal-lines-body');
+        tbody.innerHTML = '';
+        addJournalLineRow({ accountCode: '1010', memo: '', debit: '', credit: '' });
+        addJournalLineRow({ accountCode: '4000', memo: '', debit: '', credit: '' });
+      }
+
+      function renderAll() {
+        const calc = computeAccounting();
+
+        // KPI
+        document.getElementById('kpi-revenue').textContent = fmt(calc.totalRevenue);
+        const netEl = document.getElementById('kpi-net-income');
+        netEl.textContent = fmt(calc.netIncome);
+        netEl.className = `mt-1 text-xl font-bold tabular-nums ${calc.netIncome >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+        document.getElementById('kpi-assets').textContent = fmt(calc.totalAssets);
+        document.getElementById('kpi-cash').textContent = fmt(calc.totalCash);
+
+        // Journals List
+        const q = state.searchQuery.trim().toLowerCase();
+        const filteredJournals = state.journals
+          .slice()
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .filter((j) => !q || j.ref.toLowerCase().includes(q) || j.description.toLowerCase().includes(q));
+
+        document.getElementById('journal-count').textContent = state.journals.length;
+        const listEl = document.getElementById('journals-list');
+        if (filteredJournals.length === 0) {
+          listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">No journal entries found.</div>`;
+        } else {
+          listEl.innerHTML = filteredJournals.map((jv) => {
+            const total = jv.lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
+            const linesHtml = jv.lines.map((l) => {
+              const acc = state.accounts.find((a) => a.code === l.accountCode);
+              return `
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs py-1">
+                  <span class="text-slate-700 dark:text-slate-300">
+                    <span class="font-mono text-slate-500">${l.accountCode}</span> ${acc ? acc.name : ''}
+                    ${l.memo ? `<span class="text-slate-400">(${l.memo})</span>` : ''}
+                  </span>
+                  <span class="font-mono tabular-nums">
+                    ${l.debit > 0 ? `<span class="text-emerald-700 dark:text-emerald-400">Dr ${fmt(l.debit)}</span>` : ''}
+                    ${l.credit > 0 ? `<span class="text-sky-700 dark:text-sky-400">Cr ${fmt(l.credit)}</span>` : ''}
+                  </span>
+                </div>
+              `;
+            }).join('');
+            return `
+              <div class="p-4 sm:p-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div class="flex items-center gap-2.5">
+                    <span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-slate-100 dark:bg-slate-800">${jv.ref}</span>
+                    <span class="text-xs text-slate-500">${jv.date}</span>
+                    <span class="font-semibold text-sm">${jv.description}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-mono font-bold tabular-nums">MYR ${fmt(total)}</span>
+                    <button data-edit-jv="${jv.id}" class="text-xs px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Edit</button>
+                    <button data-del-jv="${jv.id}" class="text-xs px-2.5 py-1 rounded-lg text-rose-600 border border-rose-200 dark:border-rose-900 hover:bg-rose-50 dark:hover:bg-rose-950/40">Delete</button>
+                  </div>
+                </div>
+                <div class="pl-2 border-l-2 border-slate-200 dark:border-slate-700 space-y-0.5">${linesHtml}</div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // COA
+        const typeLabel = { ASSET: 'Asset', LIABILITY: 'Liability', EQUITY: 'Equity', REVENUE: 'Revenue', EXPENSE: 'Expense' };
+        document.getElementById('coa-tbody').innerHTML = calc.accounts.map((a) => `
+          <tr>
+            <td class="py-2.5 px-3 font-mono text-xs">${a.code}</td>
+            <td class="py-2.5 px-3 font-medium">${a.name} ${a.isCash ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300">CASH</span>' : ''}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-500">${typeLabel[a.type] || a.type}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-500">${a.cf}</td>
+            <td class="py-2.5 px-3 text-right font-mono">${fmt(a.balance)}</td>
+          </tr>
+        `).join('');
+
+        // Trial Balance
+        const tbBalanced = Math.abs(calc.totalDebitTB - calc.totalCreditTB) < 0.01;
+        document.getElementById('tb-status').innerHTML = tbBalanced
+          ? '<span class="text-emerald-600 dark:text-emerald-400 font-semibold">Trial Balance Balanced ✓</span>'
+          : '<span class="text-rose-600 font-semibold">Warning: Trial Balance Unbalanced</span>';
+
+        document.getElementById('tb-tbody').innerHTML = calc.accounts
+          .filter((a) => a.debitTotal > 0 || a.creditTotal > 0)
+          .map((a) => `
+            <tr>
+              <td class="py-2 px-3 font-mono text-xs">${a.code}</td>
+              <td class="py-2 px-3">${a.name}</td>
+              <td class="py-2 px-3 text-right font-mono">${a.debitTotal > 0 ? fmt(a.debitTotal) : '-'}</td>
+              <td class="py-2 px-3 text-right font-mono">${a.creditTotal > 0 ? fmt(a.creditTotal) : '-'}</td>
+            </tr>
+          `).join('');
+
+        document.getElementById('tb-tfoot').innerHTML = `
+          <tr>
+            <td colspan="2" class="py-3 px-3">Total Trial Balance</td>
+            <td class="py-3 px-3 text-right font-mono">${fmt(calc.totalDebitTB)}</td>
+            <td class="py-3 px-3 text-right font-mono">${fmt(calc.totalCreditTB)}</td>
+          </tr>
+        `;
+
+        // General Ledger
+        const activeLedger = calc.accounts.filter((a) => a.entries.length > 0);
+        document.getElementById('ledger-container').innerHTML = activeLedger.length === 0
+          ? '<p class="text-sm text-slate-500">No ledger transactions.</p>'
+          : activeLedger.map((a) => `
+            <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden print-break">
+              <div class="bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5 flex items-center justify-between">
+                <span class="font-semibold text-sm"><span class="font-mono text-slate-500 mr-2">${a.code}</span>${a.name}</span>
+                <span class="text-xs font-mono font-bold tabular-nums">Balance: ${fmt(a.balance)}</span>
+              </div>
+              <table class="w-full text-xs">
+                <thead class="text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th class="py-2 px-3 text-left">Date</th>
+                    <th class="py-2 px-3 text-left">Reference</th>
+                    <th class="py-2 px-3 text-left">Description</th>
+                    <th class="py-2 px-3 text-right">Debit</th>
+                    <th class="py-2 px-3 text-right">Credit</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 tabular-nums">
+                  ${a.entries.map((e) => `
+                    <tr>
+                      <td class="py-1.5 px-3">${e.date}</td>
+                      <td class="py-1.5 px-3 font-mono">${e.ref}</td>
+                      <td class="py-1.5 px-3">${e.description} ${e.memo ? `<span class="text-slate-400">(${e.memo})</span>` : ''}</td>
+                      <td class="py-1.5 px-3 text-right font-mono">${e.debit > 0 ? fmt(e.debit) : '-'}</td>
+                      <td class="py-1.5 px-3 text-right font-mono">${e.credit > 0 ? fmt(e.credit) : '-'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `).join('');
+
+        // Income Statement
+        const revenues = calc.accounts.filter((a) => a.type === 'REVENUE' && a.balance !== 0);
+        const expenses = calc.accounts.filter((a) => a.type === 'EXPENSE' && a.balance !== 0);
+        document.getElementById('income-statement-body').innerHTML = `
+          <div>
+            <h3 class="font-bold text-slate-700 dark:text-slate-300 uppercase text-xs tracking-wider mb-2">Revenue</h3>
+            <div class="space-y-1.5">
+              ${revenues.map((r) => `<div class="flex justify-between"><span>${r.code} — ${r.name}</span><span class="font-mono">${fmt(r.balance)}</span></div>`).join('') || '<div class="text-slate-400">No revenue</div>'}
+            </div>
+            <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 mt-2 pt-2">
+              <span>Total Revenue</span><span class="font-mono">${fmt(calc.totalRevenue)}</span>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-700 dark:text-slate-300 uppercase text-xs tracking-wider mb-2">Expenses</h3>
+            <div class="space-y-1.5">
+              ${expenses.map((e) => `<div class="flex justify-between"><span>${e.code} — ${e.name}</span><span class="font-mono">${fmt(e.balance)}</span></div>`).join('') || '<div class="text-slate-400">No expenses</div>'}
+            </div>
+            <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 mt-2 pt-2">
+              <span>Total Expenses</span><span class="font-mono">${fmt(calc.totalExpense)}</span>
+            </div>
+          </div>
+          <div class="flex justify-between text-base font-bold bg-slate-100 dark:bg-slate-800/70 p-4 rounded-xl">
+            <span>${calc.netIncome >= 0 ? 'Net Profit' : 'Net Loss'}</span>
+            <span class="font-mono ${calc.netIncome >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'}">${fmt(calc.netIncome)}</span>
+          </div>
+        `;
+
+        // Balance Sheet
+        const assets = calc.accounts.filter((a) => a.type === 'ASSET' && a.balance !== 0);
+        const liabilities = calc.accounts.filter((a) => a.type === 'LIABILITY' && a.balance !== 0);
+        const equities = calc.accounts.filter((a) => a.type === 'EQUITY' && a.balance !== 0);
+        document.getElementById('balance-sheet-body').innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="space-y-3">
+              <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500">Assets</h3>
+              <div class="space-y-1.5">
+                ${assets.map((a) => `<div class="flex justify-between"><span>${a.code} — ${a.name}</span><span class="font-mono">${fmt(a.balance)}</span></div>`).join('')}
+              </div>
+              <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 pt-2">
+                <span>Total Assets</span><span class="font-mono">${fmt(calc.totalAssets)}</span>
+              </div>
+            </div>
+            <div class="space-y-5">
+              <div class="space-y-2">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500">Liabilities</h3>
+                ${liabilities.map((l) => `<div class="flex justify-between"><span>${l.code} — ${l.name}</span><span class="font-mono">${fmt(l.balance)}</span></div>`).join('') || '<div class="text-slate-400">No liabilities</div>'}
+                <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 pt-2">
+                  <span>Total Liabilities</span><span class="font-mono">${fmt(calc.totalLiabilities)}</span>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500">Equity</h3>
+                ${equities.map((eq) => `<div class="flex justify-between"><span>${eq.code} — ${eq.name}</span><span class="font-mono">${fmt(eq.balance)}</span></div>`).join('')}
+                <div class="flex justify-between text-slate-600 dark:text-slate-300">
+                  <span>Current Net Profit / Loss</span><span class="font-mono">${fmt(calc.netIncome)}</span>
+                </div>
+                <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 pt-2">
+                  <span>Total Equity</span><span class="font-mono">${fmt(calc.totalEquityWithNetIncome)}</span>
+                </div>
+              </div>
+              <div class="flex justify-between font-bold bg-slate-100 dark:bg-slate-800/70 p-3 rounded-xl">
+                <span>Total Liabilities + Equity</span><span class="font-mono">${fmt(calc.totalLiabilitiesAndEquity)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl text-xs font-semibold ${calc.isBalanced ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'}">
+            Accounting Equation Check: Assets (${fmt(calc.totalAssets)}) ${calc.isBalanced ? '=' : '≠'} Liabilities + Equity (${fmt(calc.totalLiabilitiesAndEquity)})
+          </div>
+        `;
+
+        // Cash Flow Statement
+        const cf = calc.cashFlow;
+        const renderCfGroup = (title, items, total) => `
+          <div>
+            <h3 class="font-bold text-xs uppercase tracking-wider text-slate-500 mb-2">${title}</h3>
+            <div class="space-y-1.5">
+              ${items.map((it) => `<div class="flex justify-between gap-4"><span><span class="font-mono text-xs text-slate-400 mr-1">${it.ref}</span>${it.label}</span><span class="font-mono">${fmt(it.amount)}</span></div>`).join('') || '<div class="text-slate-400">No cash movements</div>'}
+            </div>
+            <div class="flex justify-between font-bold border-t border-slate-200 dark:border-slate-800 mt-2 pt-2">
+              <span>Net ${title}</span><span class="font-mono">${fmt(total)}</span>
+            </div>
+          </div>
+        `;
+        document.getElementById('cash-flow-body').innerHTML = `
+          ${renderCfGroup('Operating Activities', cf.operating, cf.operatingTotal)}
+          ${renderCfGroup('Investing Activities', cf.investing, cf.investingTotal)}
+          ${renderCfGroup('Financing Activities', cf.financing, cf.financingTotal)}
+          <div class="border-t-2 border-slate-300 dark:border-slate-700 pt-4 space-y-2">
+            <div class="flex justify-between font-semibold"><span>Net Change in Cash</span><span class="font-mono">${fmt(cf.netChange)}</span></div>
+            <div class="flex justify-between text-slate-500"><span>Opening Cash Balance</span><span class="font-mono">${fmt(cf.openingCash)}</span></div>
+            <div class="flex justify-between text-base font-bold bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200 p-4 rounded-xl">
+              <span>Closing Cash Balance</span><span class="font-mono">${fmt(cf.closingCash)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      // --- Export CSV ---
+      function exportStatementCSV(kind) {
+        const calc = computeAccounting();
+        let rows = [['Item', 'Amount (MYR)']];
+        if (kind === 'trial-balance') {
+          rows = [['Code', 'Account', 'Debit (MYR)', 'Credit (MYR)'], ...calc.accounts.map((a) => [a.code, a.name, a.debitTotal.toFixed(2), a.creditTotal.toFixed(2)])];
+        } else if (kind === 'income-statement') {
+          rows = [
+            ['Revenue', calc.totalRevenue.toFixed(2)],
+            ['Expenses', calc.totalExpense.toFixed(2)],
+            ['Net Profit / Loss', calc.netIncome.toFixed(2)]
+          ];
+        } else if (kind === 'balance-sheet') {
+          rows = [
+            ['Total Assets', calc.totalAssets.toFixed(2)],
+            ['Total Liabilities', calc.totalLiabilities.toFixed(2)],
+            ['Total Equity (incl. Net Profit/Loss)', calc.totalEquityWithNetIncome.toFixed(2)]
+          ];
+        } else if (kind === 'cash-flow') {
+          rows = [
+            ['Operating Activities', calc.cashFlow.operatingTotal.toFixed(2)],
+            ['Investing Activities', calc.cashFlow.investingTotal.toFixed(2)],
+            ['Financing Activities', calc.cashFlow.financingTotal.toFixed(2)],
+            ['Closing Cash Balance', calc.cashFlow.closingCash.toFixed(2)]
+          ];
+        }
+        const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `akaunpwa-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV exported successfully.');
+      }
+
+      // --- Event Listeners ---
+      function bindEvents() {
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.dataset.tab;
+            renderTabs();
+            saveState();
+          });
+        });
+
+        document.getElementById('btn-theme').addEventListener('click', () => {
+          state.theme = state.theme === 'dark' ? 'light' : 'dark';
+          applyTheme();
+          saveState();
+        });
+
+        document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+        document.getElementById('btn-add-line').addEventListener('click', () => addJournalLineRow());
+        document.getElementById('btn-reset-form').addEventListener('click', resetJournalForm);
+
+        document.getElementById('journal-lines-body').addEventListener('input', updateJournalFormTotals);
+        document.getElementById('journal-lines-body').addEventListener('click', (e) => {
+          if (e.target.classList.contains('btn-remove-line')) {
+            const rows = document.querySelectorAll('#journal-lines-body tr');
+            if (rows.length > 2) {
+              e.target.closest('tr').remove();
+              updateJournalFormTotals();
+            } else {
+              showToast('At least 2 journal lines are required.', 'error');
+            }
+          }
+        });
+
+        document.getElementById('journal-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const lines = [];
+          let totalD = 0;
+          let totalC = 0;
+          document.querySelectorAll('#journal-lines-body tr').forEach((tr) => {
+            const accountCode = tr.querySelector('.line-account').value;
+            const memo = tr.querySelector('.line-memo').value.trim();
+            const debit = round2(parseFloat(tr.querySelector('.line-debit').value) || 0);
+            const credit = round2(parseFloat(tr.querySelector('.line-credit').value) || 0);
+            if (debit > 0 || credit > 0) {
+              lines.push({ accountCode, memo, debit, credit });
+              totalD = round2(totalD + debit);
+              totalC = round2(totalC + credit);
+            }
+          });
+
+          if (lines.length < 2 || totalD <= 0 || Math.abs(totalD - totalC) >= 0.005) {
+            showToast('Total Debit must equal Total Credit and be greater than 0.00.', 'error');
+            return;
+          }
+
+          const existingId = document.getElementById('journal-id').value;
+          const entry = {
+            id: existingId || `jv-${Date.now()}`,
+            date: document.getElementById('journal-date').value,
+            ref: document.getElementById('journal-ref').value.trim(),
+            description: document.getElementById('journal-desc').value.trim(),
+            lines
+          };
+
+          if (existingId) {
+            const idx = state.journals.findIndex((j) => j.id === existingId);
+            if (idx !== -1) state.journals[idx] = entry;
+          } else {
+            state.journals.push(entry);
+          }
+
+          await saveState();
+          renderAll();
+          resetJournalForm();
+          showToast('Journal entry saved and statements updated.');
+        });
+
+        document.getElementById('journals-list').addEventListener('click', async (e) => {
+          const editId = e.target.dataset.editJv;
+          const delId = e.target.dataset.delJv;
+          if (editId) {
+            const jv = state.journals.find((j) => j.id === editId);
+            if (!jv) return;
+            document.getElementById('journal-id').value = jv.id;
+            document.getElementById('journal-date').value = jv.date;
+            document.getElementById('journal-ref').value = jv.ref;
+            document.getElementById('journal-desc').value = jv.description;
+            const tbody = document.getElementById('journal-lines-body');
+            tbody.innerHTML = '';
+            jv.lines.forEach((l) => addJournalLineRow(l));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (delId) {
+            state.journals = state.journals.filter((j) => j.id !== delId);
+            await saveState();
+            renderAll();
+            showToast('Journal entry deleted.');
+          }
+        });
+
+        document.getElementById('journal-search').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderAll();
+        });
+
+        document.getElementById('btn-clear-journals').addEventListener('click', async () => {
+          state.journals = [];
+          await saveState();
+          renderAll();
+          resetJournalForm();
+          showToast('All journal entries cleared.');
+        });
+
+        document.getElementById('btn-seed-toggle').addEventListener('click', async () => {
+          state.accounts = structuredClone(DEFAULT_ACCOUNTS);
+          state.journals = structuredClone(SEED_JOURNALS);
+          await saveState();
+          renderAll();
+          resetJournalForm();
+          showToast('Sample data reloaded.');
+        });
+
+        // COA add
+        document.getElementById('btn-toggle-add-coa').addEventListener('click', () => {
+          document.getElementById('coa-form').classList.toggle('hidden');
+        });
+        document.getElementById('coa-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const code = document.getElementById('coa-code').value.trim();
+          const name = document.getElementById('coa-name').value.trim();
+          const type = document.getElementById('coa-type').value;
+          const cf = document.getElementById('coa-cf').value;
+          if (state.accounts.some((a) => a.code === code)) {
+            showToast('Account code already exists.', 'error');
+            return;
+          }
+          state.accounts.push({ code, name, type, cf, isCash: false });
+          await saveState();
+          renderAll();
+          e.target.reset();
+          e.target.classList.add('hidden');
+          showToast('New account added.');
+        });
+
+        // Export / Import JSON
+        document.getElementById('btn-export-json').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ accounts: state.accounts, journals: state.journals }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `akaunpwa-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast('JSON backup downloaded.');
+        });
+
+        document.getElementById('input-import-json').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const text = await file.text();
+            const data = JSON.parse(text);
+            if (!Array.isArray(data.accounts) || !Array.isArray(data.journals)) {
+              throw new Error('Invalid JSON format');
+            }
+            state.accounts = data.accounts;
+            state.journals = data.journals;
+            await saveState();
+            renderAll();
+            resetJournalForm();
+            showToast('JSON backup imported successfully.');
+          } catch (_) {
+            showToast('Failed to import JSON file.', 'error');
+          }
+          e.target.value = '';
+        });
+
+        // CSV Exports
+        document.querySelectorAll('.btn-export-csv').forEach((btn) => {
+          btn.addEventListener('click', () => exportStatementCSV(btn.dataset.csv));
+        });
+      }
+
+      // --- Boot ---
+      async function boot() {
+        await loadState();
+        applyTheme();
+        renderTabs();
+        bindEvents();
+        resetJournalForm();
+        renderAll();
+        initPWA();
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
